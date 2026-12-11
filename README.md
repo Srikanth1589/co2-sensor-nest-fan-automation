@@ -305,6 +305,49 @@ Two things to know:
 - **A Wi-Fi/BLE-only ESP32 board as Thread hub:** no 802.15.4 radio, so it
   physically cannot be a border router.
 
+## Future upgrades
+
+### Fewer boxes
+- **One box instead of three.** Run Home Assistant OS on an always-on machine
+  on the home LAN (Home Assistant Green, an N100 mini PC, or a Pi 4/5) with a
+  USB Thread radio (Home Assistant Connect ZBT-2). HA OS's built-in Matter
+  server and OpenThread Border Router replace the Pi, the C6 and the VM, and
+  pairing moves to the HA phone app. Cost: re-pair the sensors once and
+  re-create the Nest integration and automations.
+- **Or keep the Pi, retire the C6.** A USB Thread dongle on the Pi running
+  OTBR gives Thread a dedicated radio instead of one shared with Wi-Fi.
+
+### Reliability
+- **Reserve the Pi's IP in the router (DHCP reservation).** HA reaches the
+  Matter server at a fixed IP; if the Pi's lease changes, everything stops.
+- **Back up `~/.matter-server`.** It holds the Matter fabric. Losing it means
+  re-pairing every sensor.
+- **Improve the C6's Wi-Fi signal** (it sat around −80 dBm): move it closer
+  to the router or use the XIAO's external-antenna connector.
+- **Build the Bluetooth binding from source** (`build-essential` + rebuild)
+  so an `npm install` doesn't silently remove it, and pin the matter-server
+  version you've tested.
+- **Health alerts.** Notify when a sensor goes `unavailable` or when the
+  Matter server stops responding, so a dead link doesn't look like clean air.
+- **Extend the Thread mesh** with a mains-powered Thread device between
+  rooms if a far sensor drops off.
+
+### Smarter automation
+- **Actually lower CO2.** Recirculation only spreads the air. Drive a fresh-air
+  source instead or as well: an ERV/HRV, a bathroom exhaust fan on a smart
+  switch, or a "open a window" notification above ~1200 ppm.
+- **Use PM2.5 too.** Unlike CO2, PM2.5 *is* reduced by running air through
+  the HVAC filter. Add a PM2.5 trigger (e.g. on above 35 µg/m³).
+- **Minimum and maximum runtimes**, so the fan doesn't short-cycle and
+  doesn't run all night by mistake.
+- **Respect manual control.** Only turn the fan off if the automation turned
+  it on, rather than overriding a fan someone switched on by hand.
+- **Quiet hours** or a lower fan priority at night.
+- **Whole-house logic** across multiple sensors: e.g. fan on if any room is
+  over the threshold, off only when all rooms are under.
+- **Dashboard and history** for CO2 per room, to tune the thresholds from
+  real data.
+
 ## License
 
 MIT — see `LICENSE`. Use it, adapt it, and if you hit a failure mode not
