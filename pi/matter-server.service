@@ -1,0 +1,21 @@
+# /etc/systemd/system/matter-server.service
+# Replace <pi-username> with the Pi user's name (usually "pi").
+# AmbientCapabilities=CAP_NET_RAW is the durable form of the Bluetooth
+# permission matter-server needs to open a raw HCI socket. The alternative,
+# `sudo setcap cap_net_raw+eip $(which node)`, is silently lost on a Node
+# upgrade.
+[Unit]
+Description=Matter Server (matter.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=<pi-username>
+WorkingDirectory=/home/<pi-username>/matter-server
+ExecStart=/home/<pi-username>/matter-server/node_modules/.bin/matter-server --storage-path /home/<pi-username>/.matter-server --port 5580 --bluetooth-adapter 0
+Restart=on-failure
+RestartSec=10
+AmbientCapabilities=CAP_NET_RAW
+
+[Install]
+WantedBy=multi-user.target

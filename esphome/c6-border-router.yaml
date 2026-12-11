@@ -1,0 +1,55 @@
+# Seeed Studio XIAO ESP32-C6 as a Thread border router for IKEA ALPSTUGA sensors.
+#
+# Flash with: esphome run c6-border-router.yaml
+# Wi-Fi credentials live in secrets.yaml next to this file (never in this file).
+# The network key, extended PAN ID, PSKc and mesh-local prefix below are
+# placeholders — generate your own (or omit them and let ESPHome generate
+# them). Never commit real keys.
+#
+# Notes from our build:
+# - Channel 25: Thread channel 15 sits inside Wi-Fi channel 5, and our
+#   sensor's Thread scan came back empty on 15. Pick a channel clear of
+#   your 2.4 GHz Wi-Fi channel.
+# - No Bluetooth proxy here on purpose: the Pi handles Bluetooth, and the
+#   C6's single radio doing Wi-Fi + Thread + BLE scanning is a contention
+#   risk. The proxy also isn't needed once the Pi is the commissioning host.
+# - Custom partitions: the default app slots are too small for a Thread
+#   build; see c6-partitions.csv.
+esphome:
+  name: c6-border-router
+  friendly_name: C6 Border Router
+
+esp32:
+  board: seeed_xiao_esp32c6
+  variant: esp32c6
+  framework:
+    type: esp-idf
+  partitions: c6-partitions.csv
+
+logger:
+
+api:
+  encryption:
+    key: "<generate-your-own-api-key>"
+
+ota:
+  - platform: esphome
+    password: "<generate-your-own-ota-password>"
+
+network:
+  enable_ipv6: true
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+openthread:
+  border_router: {}
+  channel: 25
+  network_name: <your-thread-network-name>
+  network_key: <generate-your-own>
+  pan_id: <generate-your-own>
+  ext_pan_id: <generate-your-own>
+  pskc: <generate-your-own>
+  mesh_local_prefix: <generate-your-own>
+  force_dataset: true

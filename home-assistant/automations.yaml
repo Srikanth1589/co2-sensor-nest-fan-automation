@@ -1,0 +1,36 @@
+# One automation per room. Replace the entity IDs with your own sensor and
+# thermostat entities. On at 1000 ppm, off at 800 ppm (hysteresis, so the
+# fan doesn't chatter around a single threshold).
+- id: <generate-a-uuid>
+  alias: Master Bedroom CO2 fan control
+  description: 'CO2-driven HVAC fan: on at 1000 ppm, off at 800 ppm'
+  triggers:
+  - trigger: numeric_state
+    entity_id: sensor.<your-co2-sensor>
+    above: 1000
+    id: co2_high
+  - trigger: numeric_state
+    entity_id: sensor.<your-co2-sensor>
+    below: 800
+    id: co2_low
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: co2_high
+      sequence:
+      - target:
+          entity_id: climate.<your-thermostat>
+        data:
+          fan_mode: 'on'
+        action: climate.set_fan_mode
+    - conditions:
+      - condition: trigger
+        id: co2_low
+      sequence:
+      - target:
+          entity_id: climate.<your-thermostat>
+        data:
+          fan_mode: 'off'
+        action: climate.set_fan_mode
+  mode: single

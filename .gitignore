@@ -1,0 +1,7 @@
+# Secrets and local state — never commit these.
+secrets.yaml
+*secrets.yaml
+musethread-*.txt
+*.dataset
+.matter-server/
+__pycache__/
