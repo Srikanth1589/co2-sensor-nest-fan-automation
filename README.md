@@ -10,6 +10,12 @@ turns on; when it falls below 800 ppm, the fan turns off. (The fan only
 recirculates air — it does not lower CO2 by itself. Fresh air does that. The
 point is circulation and a visible, automatic response to stuffy air.)
 
+![CO2 dashboard](images/co2-dashboard.svg)
+
+*Example dashboard view (room names genericized). Each room card shows the
+live CO2 reading against the 800 / 1,000 ppm fan thresholds and whether that
+room's fan is running.*
+
 ## Architecture
 
 ```
