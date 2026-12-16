@@ -2,7 +2,7 @@
 # thermostat entities. On at 1000 ppm, off at 800 ppm (hysteresis, so the
 # fan doesn't chatter around a single threshold).
 - id: <generate-a-uuid>
-  alias: Master Bedroom CO2 fan control
+  alias: Room A CO2 fan control
   description: 'CO2-driven HVAC fan: on at 1000 ppm, off at 800 ppm'
   triggers:
   - trigger: numeric_state

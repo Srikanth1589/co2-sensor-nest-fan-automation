@@ -18,6 +18,24 @@
 esphome:
   name: c6-border-router
   friendly_name: C6 Border Router
+  # XIAO ESP32-C6 antenna switch (see README): GPIO3 LOW powers the RF
+  # switch, GPIO14 LOW selects the onboard ceramic antenna (HIGH = U.FL
+  # external antenna). ESPHome/ESP-IDF do not drive these pins; without
+  # this the board runs through an unpowered switch at badly reduced range.
+  on_boot:
+    priority: 800
+    then:
+      - output.turn_off: rf_switch_power
+      - delay: 100ms
+      - output.turn_off: rf_antenna_select
+
+output:
+  - platform: gpio
+    id: rf_switch_power
+    pin: GPIO3
+  - platform: gpio
+    id: rf_antenna_select
+    pin: GPIO14
 
 esp32:
   board: seeed_xiao_esp32c6

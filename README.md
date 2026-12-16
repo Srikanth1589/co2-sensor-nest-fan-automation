@@ -142,6 +142,9 @@ This persists across reboots. It was the single root cause behind two
 failed commissioning attempts that otherwise looked identical to the
 successful BLE half of the same attempts.
 
+Also set `accept_ra = 2` (all + wlan0) so the Pi keeps accepting router
+advertisements while IPv6 forwarding is on — see §6.
+
 ### 5. Bluetooth gotchas
 
 - If `hciconfig` shows `hci0` DOWN or `rfkill` reports a soft block:
@@ -152,6 +155,40 @@ successful BLE half of the same attempts.
   missing, the durable fix is to install a compiler toolchain
   (`sudo apt install -y build-essential python3`) and rebuild it; a
   hand-copied prebuild works but is lost on the next `npm install`.
+
+### 6. Keep IPv6 alive across Wi-Fi reconnects (the Dec 16 outage)
+
+Symptom: both sensors go stale at the same moment and stay stale for
+hours, while the border router, Thread network and sensors are all
+healthy. Home Assistant still shows the last values, so it looks like
+clean, stable air.
+
+Root cause in our build: the Pi's Wi-Fi dropped and reconnected, and
+IPv6 on `wlan0` stayed **off** afterwards. With no IPv6, matter-server
+could not reach either sensor over Thread. Nothing was wrong with the
+sensors — the controller had lost the road to them.
+
+Fixes, in order:
+
+1. Make the Wi-Fi connection manage IPv6 automatically
+   (NetworkManager `ipv6.method auto`, EUI-64 addressing; in netplan
+   terms `dhcp6: true` on the Wi-Fi connection). Back up
+   `/etc/netplan/`, NetworkManager connections and `/etc/sysctl.d/`
+   before editing.
+2. Turn Wi-Fi power saving **off** on the Pi's connection
+   (`802-11-wireless.powersave 2` in NetworkManager terms — verify in
+   the kernel log that power saving is actually off). A border-routing
+   controller should not nap its only network link.
+3. Keep the sysctl settings from §4 (`accept_ra_rt_info_max_plen=64`,
+   `accept_ra=2`) so the Thread route is re-learned after reconnects.
+
+Verify by forcing the failure: disconnect and reconnect the Pi's Wi-Fi,
+then confirm IPv6 addresses and the Thread route (`ip -6 route`) come
+back on their own and sensor values start changing again. Then soak:
+log sensor freshness every 15 minutes for 48 hours. Judge freshness by
+**values changing**, not by entities existing — after a Home Assistant
+restart, stale values are re-asserted with fresh timestamps and will
+fool a naive watchdog.
 
 ## Part 2 — The C6 border router
 
@@ -172,6 +209,17 @@ in `esphome/c6-border-router.yaml`; the essentials:
   from the border router on channel 15. Moving to channel 25 fixed it.
   Check which Wi-Fi channel your 2.4 GHz network uses and pick a Thread
   channel well clear of it.
+- **Drive the antenna switch pins.** The XIAO ESP32-C6 routes its radio
+  through an RF switch (FM8625H) between the onboard ceramic antenna and
+  the U.FL external-antenna connector. **GPIO3 LOW powers the switch**
+  (a boot pull-up leaves it unpowered) and **GPIO14 LOW selects the
+  ceramic antenna** (HIGH selects U.FL). The Arduino core drives these
+  pins automatically; ESP-IDF and ESPHome do not. Without them the board
+  still works — Wi-Fi and Thread both come up — but at badly reduced
+  range, which presents as both sensors flapping together while the
+  border router itself looks reachable. Add the `on_boot` block and
+  GPIO outputs from `esphome/c6-border-router.yaml` (priority 800,
+  GPIO3 low, 100 ms, GPIO14 low for ceramic / high for external).
 - **Don't run the Bluetooth proxy on the C6** if the Pi handles Bluetooth.
   The C6's single radio doing Wi-Fi + Thread + BLE scanning at once is a
   real contention risk, and the proxy is unnecessary once the Pi is the
@@ -297,6 +345,9 @@ Two things to know:
 | Thread scan empty, sensor next to the border router | Thread channel overlapping your Wi-Fi channel | Move Thread to a clear channel (we went 15 → 25) |
 | HA keeps pushing the old Thread channel | Same ext PAN + same timestamp = HA discards the new dataset | Replace the TLV in `.storage/thread.datasets` in place (see Part 3) |
 | `climate.set_fan_mode` accepted but fan stays off | First call sometimes doesn't take | Retry the call; then confirm `fan_mode` in the state |
+| Both sensors stale for hours, border router reachable | Pi lost IPv6 after a Wi-Fi reconnect; controller can't reach Thread | Re-enable IPv6 on wlan0, set ipv6.method auto / dhcp6, Wi-Fi powersave off (Part 1 §6) |
+| Both sensors flap together, border router pings fine | XIAO antenna switch unpowered (GPIO3/GPIO14 not driven) | Add the on_boot GPIO block (Part 2) |
+| Sensor values look stable and healthy but never change | Stale values re-asserted after an HA restart | Judge freshness by value change in recorder history, not last_updated |
 
 ## What didn't work (and why)
 
@@ -333,8 +384,12 @@ Two things to know:
 - **Build the Bluetooth binding from source** (`build-essential` + rebuild)
   so an `npm install` doesn't silently remove it, and pin the matter-server
   version you've tested.
-- **Health alerts.** Notify when a sensor goes `unavailable` or when the
+- **Health alerts.** Notify when a sensor goes `unavailable`, when its
+  value has not changed in 30+ minutes (stale, not stable), or when the
   Matter server stops responding, so a dead link doesn't look like clean air.
+- **Watch the Pi's IPv6, not just the sensors.** A 15-minute log of
+  `ip -6 addr` / Thread route presence catches the Wi-Fi-reconnect
+  failure mode in Part 1 §6 before it eats a night of data.
 - **Extend the Thread mesh** with a mains-powered Thread device between
   rooms if a far sensor drops off.
 
